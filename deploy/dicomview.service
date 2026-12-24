@@ -1,0 +1,19 @@
+[Unit]
+Description=DicomView for Orthanc
+After=network-online.target orthanc.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dicomview
+WorkingDirectory=/opt/DicomView
+ExecStart=/opt/DicomView/.venv/bin/python -B /opt/DicomView/viewer.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

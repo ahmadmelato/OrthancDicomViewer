@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.venv/
+*.local
+__pycache__/
+*.pyc
+.vscode/
+.env*
+*.key
+*.pem
+*.crt
+*.dcm
+*.dicom
+*.p12
+*.pfx

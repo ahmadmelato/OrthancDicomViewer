@@ -1,0 +1,7 @@
+{
+  "orthanc_ip": "127.0.0.1",
+  "orthanc_port": 8042,
+  "viewer_ip": "127.0.0.1",
+  "viewer_port": 8090,
+  "viewer_https": false
+}

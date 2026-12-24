@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "DicomView for Orthanc Explorer",
+  "version": "1.0.0",
+  "content_scripts": [{
+    "matches": ["http://localhost/app/explorer.html*"],
+    "js": ["button.js"]
+  }]
+}
