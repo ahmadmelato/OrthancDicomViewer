@@ -1,13 +1,32 @@
 <script setup lang="ts">
-  import { ref, computed, watch, onBeforeUnmount } from 'vue'
+  import { ref, watch, onBeforeUnmount } from 'vue'
+  import { useRoute } from 'vue-router'
   import { createSliceCache } from './slice-cache'
   import { useImageZoom } from './use-image-zoom'
   import { date, get, type Study } from './orthanc'
   const { zoom, x, y, magnify, resetZoom, start, move, end } = useImageZoom()
 
-  const props = defineProps<{ studies: Study[]; id: string }>()
-  const current = computed(() => props.studies.find(s => s.id === props.id))
-  type Series = Omit<Study, 'date' | 'patientName'> & {
+  const props = defineProps<{ studies: Study[]; id?: string }>()
+  const query = useRoute().query.StudyInstanceUIDs
+  function resolveStudies(): Study[] {
+    if (props.id) return query === undefined ? props.studies.filter(s => s.id === props.id) : []
+    const requested = new Set(Array.isArray(query) ? query : [query])
+    const matches = props.studies.filter(s => s.studyUID && requested.has(s.studyUID))
+    if (
+      matches.length !== requested.size ||
+      new Set(matches.map(s => s.studyUID)).size !== requested.size
+    )
+      return []
+    if (
+      matches.length > 1 &&
+      matches.some(s => !s.patientKey || s.patientKey !== matches[0]?.patientKey)
+    )
+      return []
+    return matches
+  }
+  const selectedStudies = resolveStudies()
+  const current = ref(selectedStudies[0])
+  type Series = Pick<Study, 'id' | 'title' | 'count'> & {
     number: string
     modality: string
     sample: string
@@ -59,13 +78,19 @@
     version++
   })
   async function loadStudy() {
+    if (!current.value) {
+      message.value = 'Cannot open link. Check study IDs, access and patient match.'
+      return
+    }
     const n = ++version
+    reset()
+    index.value = 0
     active.value = undefined
     series.value = []
     slices.value = []
     message.value = 'Opening study…'
     try {
-      const rows = await get<Series[]>('studies/' + props.id + '/series')
+      const rows = await get<Series[]>('studies/' + current.value.id + '/series')
       if (n !== version) return
       series.value = rows.sort((a, b) => Number(a.number) - Number(b.number))
       const start = series.value.find(s => s.count > 1) ?? series.value[0]
@@ -81,7 +106,13 @@
     invert.value = false
   }
   async function select(s: Series) {
+    if (!current.value) {
+      message.value = 'Cannot open link. Check study IDs, access and patient match.'
+      return
+    }
     const n = ++version
+    reset()
+    index.value = 0
     active.value = s
     reset()
     slices.value = []
@@ -186,7 +217,15 @@
           <svg viewBox="0 0 24 24"><use :href="name === 'series' ? '#images' : '#info'" /></svg>
         </button>
       </nav>
-      <div v-if="panel === 'series'" class="cards">
+      <div v-if="selectedStudies.length > 1" class="study-picker">
+        <label for="study">Studies · {{ selectedStudies.length }}</label>
+        <select id="study" v-model="current" @change="loadStudy()">
+          <option v-for="(study, i) in selectedStudies" :key="study.id" :value="study">
+            {{ i + 1 }} · {{ date(study.date) }} · {{ study.title }} · {{ study.count }} series
+          </option>
+        </select>
+      </div>
+      <div v-if="panel === 'series'" :key="current?.id" class="cards">
         <button
           v-for="s in series"
           :key="s.id"
@@ -244,7 +283,7 @@
       </div>
       <div v-if="message || failed">
         {{ message || 'Image unavailable' }}
-        <button @click="loadStudy()">Retry</button>
+        <button v-if="current" @click="loadStudy()">Retry</button>
       </div>
       <small v-else-if="loading">Loading {{ index + 1 }}…</small>
       <input
@@ -384,6 +423,34 @@
   nav button {
     flex: 1;
     height: 100%;
+  }
+  .study-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px 14px;
+    color: #ecb537;
+  }
+  .study-picker select {
+    width: 100%;
+    padding: 6px;
+    background: #202224;
+    color: white;
+  }
+  @media (max-width: 900px) {
+    .study-picker {
+      flex-direction: row;
+      align-items: center;
+      padding: 3px 8px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .study-picker select {
+      min-width: 0;
+    }
+    .study-picker + .cards button {
+      height: min(124px, calc(25dvh - 36px));
+    }
   }
   .cards {
     display: grid;

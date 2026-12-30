@@ -1,4 +1,12 @@
-export type Study = { id: string; patientName: string; title: string; date: string; count: number }
+export type Study = {
+  studyUID?: string
+  patientKey?: string
+  id: string
+  patientName: string
+  title: string
+  date: string
+  count: number
+}
 export async function get<T>(path: string): Promise<T> {
   const r = await fetch('/api/' + path)
   if (r.status === 401) throw Error('Sign in to Orthanc to view studies')

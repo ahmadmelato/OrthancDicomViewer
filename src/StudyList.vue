@@ -1,11 +1,18 @@
 <script setup lang="ts">
-  import { computed, ref } from 'vue'
+  import { computed, ref, watch } from 'vue'
   import { date, type Study } from './orthanc'
   const props = defineProps<{ studies: Study[] }>()
   defineEmits(['refresh'])
   const search = ref(''),
     day = ref(''),
     newest = ref(true)
+  const selected = ref<Study[]>([])
+  function studyLink(items: Study[]) {
+    const first = items[0]
+    return first?.studyUID
+      ? { path: '/dicom/viewer', query: { StudyInstanceUIDs: items.map(s => s.studyUID) } }
+      : '/dicom/viewer/' + first?.id
+  }
   const rows = computed(() => {
     const matches = props.studies.filter(
       s =>
@@ -15,6 +22,25 @@
           .includes(search.value.trim().toLowerCase())
     )
     return newest.value ? matches : matches.reverse()
+  })
+  const pageSize = 50
+  const page = ref(1)
+  const patients = computed(() => {
+    const groups = new Map<string, Study[]>()
+    for (const study of rows.value) {
+      const key = study.patientKey || 'study:' + study.id
+      const group = groups.get(key)
+      if (group) group.push(study)
+      else groups.set(key, [study])
+    }
+    return Array.from(groups.values())
+  })
+  const pages = computed(() => Math.ceil(patients.value.length / pageSize))
+  const visible = computed(() =>
+    patients.value.slice((page.value - 1) * pageSize, page.value * pageSize)
+  )
+  watch([search, day, newest, () => props.studies], () => {
+    page.value = 1
   })
   function clearFilters() {
     search.value = ''
@@ -30,7 +56,7 @@
     <main>
       <div class="title">
         <h1>
-          Study list <span>{{ rows.length }}</span>
+          Patients <span>{{ patients.length }}</span>
         </h1>
         <button @click="$emit('refresh')">↻ &nbsp; Refresh</button>
       </div>
@@ -42,29 +68,73 @@
           aria-label="Search studies"
         />
         <input type="date" v-model="day" aria-label="Study date" />
+        <RouterLink v-if="selected.length" class="open-selected" :to="studyLink(selected)"
+          >Open selected ({{ selected.length }})</RouterLink
+        >
+        <button v-if="selected.length" @click="selected = []">Deselect all</button>
         <button @click="clearFilters">Clear</button>
       </div>
+      <nav v-if="pages > 1" aria-label="Patient pages">
+        <button :disabled="page === 1" @click="page--">‹ Previous</button>
+        <span aria-live="polite"
+          >{{ (page - 1) * pageSize + 1 }}–{{ Math.min(page * pageSize, patients.length) }} /
+          {{ patients.length }}</span
+        >
+        <button :disabled="page === pages" @click="page++">Next ›</button>
+      </nav>
       <div class="table">
         <div class="columns">
           <button @click="newest = !newest">Study date {{ newest ? '↓' : '↑' }}</button
           ><span>Patient name</span><span>Description</span><span>Study ID</span><span>Series</span
           ><span />
         </div>
-        <RouterLink v-for="s in rows" :key="s.id" class="row" :to="'/dicom/viewer/' + s.id">
-          <time>{{ date(s.date) || '—' }}</time><strong dir="auto">{{
-            s.patientName || '—'
-          }}</strong
-          ><span class="description">{{ s.title }}</span
-          ><code :title="s.id">{{ s.id.slice(0, 8) }}</code
-          ><span>{{ s.count }}</span
-          ><b>Open ›</b>
-        </RouterLink>
+        <div v-for="group in visible" :key="group[0]?.id" class="patient">
+          <div v-for="(s, i) in group" :key="s.id" class="entry">
+            <input
+              type="checkbox"
+              v-model="selected"
+              :value="s"
+              :aria-label="'Select ' + s.title + ' ' + s.date"
+              :disabled="
+                !s.studyUID ||
+                !s.patientKey ||
+                (selected.length > 0 && selected[0]?.patientKey !== s.patientKey)
+              "
+            />
+            <RouterLink class="row" :to="studyLink([s])">
+              <time>{{ date(s.date) || '—' }}</time><strong dir="auto">{{
+                i === 0 ? s.patientName || '—' : '↳'
+              }}</strong
+              ><span class="description">{{ s.title }}</span
+              ><code :title="s.id">{{ s.id.slice(0, 8) }}</code
+              ><span>{{ s.count }}</span
+              ><b>Open ›</b>
+            </RouterLink>
+          </div>
+        </div>
         <p v-if="!rows.length">No matching studies</p>
       </div>
     </main>
   </div>
 </template>
 <style scoped>
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  nav button {
+    padding: 8px;
+  }
+  nav button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .patient + .patient {
+    border-top: 1px solid #394654;
+  }
   .worklist {
     min-height: 100dvh;
     background: #101318;
@@ -128,6 +198,24 @@
   }
   input[type='search'] {
     flex: 1 1 280px;
+  }
+  .entry {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    background: #151a20;
+    align-items: center;
+  }
+  .entry input {
+    accent-color: #ecb537;
+    justify-self: end;
+    width: 16px;
+    height: 16px;
+  }
+  .open-selected {
+    color: #ecb537;
+  }
+  .table .columns {
+    padding-left: 54px;
   }
   .table {
     border: 1px solid #2b3440;

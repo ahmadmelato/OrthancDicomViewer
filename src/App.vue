@@ -29,7 +29,7 @@
     <button v-if="!connecting" class="retry" @click="connect">Retry</button>
   </div>
   <RouterView v-else v-slot="{ Component, route }">
-    <component :is="Component" :key="route.path" :studies="studies" @refresh="connect" />
+    <component :is="Component" :key="route.fullPath" :studies="studies" @refresh="connect" />
   </RouterView>
 </template>
 <style>

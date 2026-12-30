@@ -76,7 +76,9 @@ def api(path, auth):
             tags = row['MainDicomTags']
             name = (row.get('PatientMainDicomTags') or {}).get('PatientName') or ''
             name = next((part for part in name.split('=') if part.strip(' ^')), '')
-            result.append(dict(patientName=' '.join(name.replace('^', ' ').split()),
+            result.append(dict(studyUID=tags.get('StudyInstanceUID', ''),
+                               patientKey=row.get('ParentPatient', ''),
+                               patientName=' '.join(name.replace('^', ' ').split()),
                                id=row['ID'], date=tags.get('StudyDate', ''),
                                title=tags.get('StudyDescription') or 'Untitled study',
                                count=len(row['Series'])))
@@ -117,7 +119,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if not valid_host(self.headers.get('Host'), self.connection.getsockname()[0]):
             return self.send_error(403)
-        if re.fullmatch(r'/dicom(?:/viewer/[a-zA-Z0-9-]+)?/?', self.path.partition('?')[0]):
+        if re.fullmatch(r'/dicom(?:/viewer(?:/[a-zA-Z0-9-]+)?)?/?', self.path.partition('?')[0]):
             self.path = '/index.html'
         if not self.path.startswith('/api/'):
             return super().do_GET()

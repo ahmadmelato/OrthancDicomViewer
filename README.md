@@ -142,3 +142,15 @@ npm test
 npm run build
 .venv/bin/python -B -c 'import viewer'
 ```
+
+## Open multiple studies from DicomCloud
+
+Use one repeated `StudyInstanceUIDs` parameter per DICOM Study Instance UID. Use the UID from DICOM tag (0020,000D), not an Orthanc resource ID. For an existing OHIF link, change the pathname to `/dicom/viewer` and preserve the repeated query parameters.
+
+```text
+/dicom/viewer?StudyInstanceUIDs=1.2.3.4&StudyInstanceUIDs=1.2.3.5
+```
+
+The viewer opens the newest matching study and loads series on demand when you change the study selector. Missing or ambiguous UIDs and mixed Orthanc parent patients are rejected. Single-study links at `/dicom/viewer/<OrthancStudyID>` still work. Rebuild the frontend, deploy both dist and viewer.py, and restart the service. If a proxy routes viewer URLs, forward the path without a trailing ID and retain the entire query string.
+
+This link selects studies within an authenticated archive session. It does not restrict archive access or create a patient sharing token. Enforce patient access on the server before sharing externally.
