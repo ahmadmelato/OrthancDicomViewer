@@ -78,11 +78,12 @@ def api(path, auth):
             name = next((part for part in name.split('=') if part.strip(' ^')), '')
             result.append(dict(studyUID=tags.get('StudyInstanceUID', ''),
                                patientKey=row.get('ParentPatient', ''),
+                               receivedAt=row.get('LastUpdate') or '',
                                patientName=' '.join(name.replace('^', ' ').split()),
                                id=row['ID'], date=tags.get('StudyDate', ''),
                                title=tags.get('StudyDescription') or 'Untitled study',
                                count=len(row['Series'])))
-        return sorted(result, key=lambda r: r['date'], reverse=True)
+        return sorted(result, key=lambda r: (r['receivedAt'], r['id']), reverse=True)
     if re.fullmatch('/api/studies/' + uid + '/series', path):
         result = []
         for row in json.loads(fetch(path[4:], auth)):

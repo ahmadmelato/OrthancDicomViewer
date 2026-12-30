@@ -1,4 +1,5 @@
 export type Study = {
+  receivedAt?: string
   studyUID?: string
   patientKey?: string
   id: string

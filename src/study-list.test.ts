@@ -145,16 +145,17 @@ it('opens a direct 21-study link and loads only the newest study initially', asy
   }
 })
 
-it('paginates by 50 distinct patients and searches across pages', async () => {
+it('paginates by 50 independent studies and searches across pages', async () => {
   const studies = Array.from({ length: 51 }, (_, i) => ({
     id: String(i),
     patientKey: 'p' + i,
+    receivedAt: '20261230T151520',
     patientName: 'Person ' + i,
     title: 'CT',
     date: '20261201',
     count: 1,
   }))
-  if (studies[0]) studies.push({ ...studies[0], id: 'extra' })
+  if (studies[0]) studies.push({ ...studies[0], id: 'extra', receivedAt: '20261230T141520' })
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => ({ ok: true, json: async () => studies }))
@@ -163,14 +164,18 @@ it('paginates by 50 distinct patients and searches across pages', async () => {
   const wrapper = mount(App, { global: { plugins: [router] } })
   try {
     await flushPromises()
-    expect(wrapper.findAll('.patient')).toHaveLength(50)
-    expect(wrapper.findAll('.row')).toHaveLength(51)
+    expect(wrapper.findAll('.row')).toHaveLength(50)
     expect(wrapper.get('.table + nav').text()).toContain('Page 1 of 2')
     await wrapper.get('nav button:last-child').trigger('click')
-    expect(wrapper.findAll('.patient')).toHaveLength(1)
+    expect(wrapper.findAll('.row')).toHaveLength(2)
     expect(wrapper.get('.row').text()).toContain('Person 50')
+    expect(wrapper.text()).toContain('2026-12-30 14:15:20')
     await wrapper.get('input[type=search]').setValue('Person 0')
     expect(wrapper.findAll('.row')).toHaveLength(2)
+    expect(wrapper.findAll('.row strong').map(name => name.text())).toEqual([
+      'Person 0',
+      'Person 0',
+    ])
   } finally {
     wrapper.unmount()
     vi.unstubAllGlobals()

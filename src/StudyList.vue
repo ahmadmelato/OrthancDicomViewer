@@ -4,42 +4,34 @@
   const props = defineProps<{ studies: Study[] }>()
   defineEmits(['refresh'])
   const search = ref(''),
-    day = ref(''),
-    newest = ref(true)
+    day = ref('')
   function studyLink(study: Study) {
     return study.studyUID
       ? { path: '/dicom/viewer', query: { StudyInstanceUIDs: study.studyUID } }
       : '/dicom/viewer/' + study.id
   }
   const rows = computed(() => {
-    const matches = props.studies.filter(
+    return props.studies.filter(
       s =>
-        (!day.value || date(s.date) === day.value) &&
+        (!day.value || received(s.receivedAt).slice(0, 10) === day.value) &&
         ((s.patientName || '') + ' ' + s.title + ' ' + s.id + ' ' + date(s.date))
           .toLowerCase()
           .includes(search.value.trim().toLowerCase())
     )
-    return newest.value ? matches : matches.reverse()
   })
   const pageSize = 50
   const page = ref(1)
-  const patients = computed(() => {
-    const groups = new Map<string, Study[]>()
-    for (const study of rows.value) {
-      const key = study.patientKey || 'study:' + study.id
-      const group = groups.get(key)
-      if (group) group.push(study)
-      else groups.set(key, [study])
-    }
-    return Array.from(groups.values())
-  })
-  const pages = computed(() => Math.ceil(patients.value.length / pageSize))
+  const pages = computed(() => Math.ceil(rows.value.length / pageSize))
   const visible = computed(() =>
-    patients.value.slice((page.value - 1) * pageSize, page.value * pageSize)
+    rows.value.slice((page.value - 1) * pageSize, page.value * pageSize)
   )
-  watch([search, day, newest, () => props.studies], () => {
+  watch([search, day, () => props.studies], () => {
     page.value = 1
   })
+  function received(value?: string) {
+    const parts = value?.match(/^(\d{8})T(\d{2})(\d{2})(\d{2})/)
+    return parts ? date(parts[1] ?? '') + ' ' + parts[2] + ':' + parts[3] + ':' + parts[4] : '—'
+  }
   function clearFilters() {
     search.value = ''
     day.value = ''
@@ -54,7 +46,7 @@
     <main>
       <div class="title">
         <h1>
-          Patients <span>{{ patients.length }}</span>
+          Studies <span>{{ rows.length }}</span>
         </h1>
         <button @click="$emit('refresh')">↻ &nbsp; Refresh</button>
       </div>
@@ -65,35 +57,33 @@
           placeholder="Search patient name, description or study ID"
           aria-label="Search studies"
         />
-        <input type="date" v-model="day" aria-label="Study date" />
+        <input type="date" v-model="day" aria-label="Received date" title="Received date" />
         <button @click="clearFilters">Clear</button>
       </div>
       <div class="table">
         <div class="columns">
-          <button @click="newest = !newest">Study date {{ newest ? '↓' : '↑' }}</button
-          ><span>Patient name</span><span>Description</span><span>Study ID</span><span>Series</span
-          ><span />
+          <span>Received ↓</span><span>Patient name</span><span>Description</span
+          ><span>Study ID</span><span>Series</span><span />
         </div>
-        <div v-for="group in visible" :key="group[0]?.id" class="patient">
-          <RouterLink v-for="(s, i) in group" :key="s.id" class="row" :to="studyLink(s)">
-            <time>{{ date(s.date) || '—' }}</time><strong dir="auto">{{
-              i === 0 ? s.patientName || '—' : '↳'
-            }}</strong
-            ><span class="description">{{ s.title }}</span
-            ><code :title="s.id">{{ s.id.slice(0, 8) }}</code
-            ><span>{{ s.count }}</span
-            ><b>Open ›</b>
-          </RouterLink>
-        </div>
+
+        <RouterLink v-for="s in visible" :key="s.id" class="row" :to="studyLink(s)">
+          <time
+            >{{ received(s.receivedAt) }}<small>Study: {{ date(s.date) || '—' }}</small></time
+          ><strong dir="auto">{{ s.patientName || '—' }}</strong
+          ><span class="description">{{ s.title }}</span
+          ><code :title="s.id">{{ s.id.slice(0, 8) }}</code
+          ><span>{{ s.count }}</span
+          ><b>Open ›</b>
+        </RouterLink>
         <p v-if="!rows.length">No matching studies</p>
       </div>
-      <nav v-if="pages > 1" aria-label="Patient pages">
+      <nav v-if="pages > 1" aria-label="Study pages">
         <button :disabled="page === 1" @click="page--">‹ Previous</button>
         <span aria-live="polite"
           >Page {{ page }} of {{ pages
           }}<small
-            >{{ (page - 1) * pageSize + 1 }}–{{ Math.min(page * pageSize, patients.length) }} /
-            {{ patients.length }}</small
+            >{{ (page - 1) * pageSize + 1 }}–{{ Math.min(page * pageSize, rows.length) }} /
+            {{ rows.length }}</small
           ></span
         >
         <button :disabled="page === pages" @click="page++">Next ›</button>
@@ -122,9 +112,7 @@
     opacity: 0.4;
     cursor: default;
   }
-  .patient + .patient {
-    border-top: 1px solid #394654;
-  }
+
   .worklist {
     min-height: 100dvh;
     background: #101318;
@@ -194,10 +182,14 @@
     border-radius: 7px;
     overflow: hidden;
   }
+  time small {
+    display: block;
+    color: #98a9bb;
+  }
   .columns,
   .row {
     display: grid;
-    grid-template-columns: minmax(102px, 1fr) 2fr 1.6fr minmax(76px, 1fr) 0.6fr 64px;
+    grid-template-columns: minmax(155px, 1fr) 2fr 1.6fr minmax(76px, 1fr) 0.6fr 64px;
     align-items: center;
     gap: 14px;
     padding: 16px 20px;
@@ -206,12 +198,7 @@
     background: #202832;
     font-size: 13px;
   }
-  .columns button {
-    background: none;
-    border: 0;
-    text-align: left;
-    padding: 0;
-  }
+
   .row {
     background: #151a20;
     text-decoration: none;
