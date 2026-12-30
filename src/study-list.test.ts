@@ -88,11 +88,9 @@ it('opens selected studies, switches series requests and rejects mixed patients'
   const wrapper = mount(App, { global: { plugins: [router] } })
   try {
     await flushPromises()
-    const boxes = wrapper.findAll('input[type=checkbox]')
-    await boxes[0]?.setValue(true)
-    await boxes[1]?.setValue(true)
-    expect(boxes[2]?.attributes('disabled')).toBeDefined()
-    await wrapper.get('.open-selected').trigger('click')
+    expect(wrapper.find('input[type=checkbox]').exists()).toBe(false)
+    expect(wrapper.get('.row').attributes('href')).toBe('/dicom/viewer?StudyInstanceUIDs=1.2.0')
+    await router.push('/dicom/viewer?StudyInstanceUIDs=1.2.0&StudyInstanceUIDs=1.2.1')
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe(
       '/dicom/viewer?StudyInstanceUIDs=1.2.0&StudyInstanceUIDs=1.2.1'
@@ -167,6 +165,7 @@ it('paginates by 50 distinct patients and searches across pages', async () => {
     await flushPromises()
     expect(wrapper.findAll('.patient')).toHaveLength(50)
     expect(wrapper.findAll('.row')).toHaveLength(51)
+    expect(wrapper.get('.table + nav').text()).toContain('Page 1 of 2')
     await wrapper.get('nav button:last-child').trigger('click')
     expect(wrapper.findAll('.patient')).toHaveLength(1)
     expect(wrapper.get('.row').text()).toContain('Person 50')

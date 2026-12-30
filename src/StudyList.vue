@@ -6,12 +6,10 @@
   const search = ref(''),
     day = ref(''),
     newest = ref(true)
-  const selected = ref<Study[]>([])
-  function studyLink(items: Study[]) {
-    const first = items[0]
-    return first?.studyUID
-      ? { path: '/dicom/viewer', query: { StudyInstanceUIDs: items.map(s => s.studyUID) } }
-      : '/dicom/viewer/' + first?.id
+  function studyLink(study: Study) {
+    return study.studyUID
+      ? { path: '/dicom/viewer', query: { StudyInstanceUIDs: study.studyUID } }
+      : '/dicom/viewer/' + study.id
   }
   const rows = computed(() => {
     const matches = props.studies.filter(
@@ -68,20 +66,8 @@
           aria-label="Search studies"
         />
         <input type="date" v-model="day" aria-label="Study date" />
-        <RouterLink v-if="selected.length" class="open-selected" :to="studyLink(selected)"
-          >Open selected ({{ selected.length }})</RouterLink
-        >
-        <button v-if="selected.length" @click="selected = []">Deselect all</button>
         <button @click="clearFilters">Clear</button>
       </div>
-      <nav v-if="pages > 1" aria-label="Patient pages">
-        <button :disabled="page === 1" @click="page--">‹ Previous</button>
-        <span aria-live="polite"
-          >{{ (page - 1) * pageSize + 1 }}–{{ Math.min(page * pageSize, patients.length) }} /
-          {{ patients.length }}</span
-        >
-        <button :disabled="page === pages" @click="page++">Next ›</button>
-      </nav>
       <div class="table">
         <div class="columns">
           <button @click="newest = !newest">Study date {{ newest ? '↓' : '↑' }}</button
@@ -89,31 +75,29 @@
           ><span />
         </div>
         <div v-for="group in visible" :key="group[0]?.id" class="patient">
-          <div v-for="(s, i) in group" :key="s.id" class="entry">
-            <input
-              type="checkbox"
-              v-model="selected"
-              :value="s"
-              :aria-label="'Select ' + s.title + ' ' + s.date"
-              :disabled="
-                !s.studyUID ||
-                !s.patientKey ||
-                (selected.length > 0 && selected[0]?.patientKey !== s.patientKey)
-              "
-            />
-            <RouterLink class="row" :to="studyLink([s])">
-              <time>{{ date(s.date) || '—' }}</time><strong dir="auto">{{
-                i === 0 ? s.patientName || '—' : '↳'
-              }}</strong
-              ><span class="description">{{ s.title }}</span
-              ><code :title="s.id">{{ s.id.slice(0, 8) }}</code
-              ><span>{{ s.count }}</span
-              ><b>Open ›</b>
-            </RouterLink>
-          </div>
+          <RouterLink v-for="(s, i) in group" :key="s.id" class="row" :to="studyLink(s)">
+            <time>{{ date(s.date) || '—' }}</time><strong dir="auto">{{
+              i === 0 ? s.patientName || '—' : '↳'
+            }}</strong
+            ><span class="description">{{ s.title }}</span
+            ><code :title="s.id">{{ s.id.slice(0, 8) }}</code
+            ><span>{{ s.count }}</span
+            ><b>Open ›</b>
+          </RouterLink>
         </div>
         <p v-if="!rows.length">No matching studies</p>
       </div>
+      <nav v-if="pages > 1" aria-label="Patient pages">
+        <button :disabled="page === 1" @click="page--">‹ Previous</button>
+        <span aria-live="polite"
+          >Page {{ page }} of {{ pages
+          }}<small
+            >{{ (page - 1) * pageSize + 1 }}–{{ Math.min(page * pageSize, patients.length) }} /
+            {{ patients.length }}</small
+          ></span
+        >
+        <button :disabled="page === pages" @click="page++">Next ›</button>
+      </nav>
     </main>
   </div>
 </template>
@@ -123,7 +107,13 @@
     align-items: center;
     justify-content: center;
     gap: 12px;
-    margin-bottom: 18px;
+    margin-top: 18px;
+    text-align: center;
+  }
+  nav small {
+    display: block;
+    font-size: 12px;
+    margin-top: 3px;
   }
   nav button {
     padding: 8px;
@@ -198,24 +188,6 @@
   }
   input[type='search'] {
     flex: 1 1 280px;
-  }
-  .entry {
-    display: grid;
-    grid-template-columns: 34px minmax(0, 1fr);
-    background: #151a20;
-    align-items: center;
-  }
-  .entry input {
-    accent-color: #ecb537;
-    justify-self: end;
-    width: 16px;
-    height: 16px;
-  }
-  .open-selected {
-    color: #ecb537;
-  }
-  .table .columns {
-    padding-left: 54px;
   }
   .table {
     border: 1px solid #2b3440;
